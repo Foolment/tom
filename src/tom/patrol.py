@@ -663,18 +663,13 @@ async def _step5_dispatch_dev(
             await download_attachments(settings.id, number, texts, client._token)
 
             pr_comment = _find_last_comment(comments, "dev completed: PR #")
-            if pr_comment:
-                existing_pr = _extract_pr_number(pr_comment)
-                if existing_pr:
-                    pr = await client.get_pr(existing_pr)
-                    head_branch = pr["head"]["ref"]
-                    await fetch_origin(project_root)
-                    worktree_dir = await create_redispatch_worktree(project_root, number, head_branch)
-                else:
-                    await fetch_origin(project_root)
-                    worktree_dir = await create_dev_worktree(project_root, number, title, default_branch)
+            existing_pr = _extract_pr_number(pr_comment) if pr_comment else None
+            pr = await client.get_pr(existing_pr) if existing_pr else None
+
+            await fetch_origin(project_root)
+            if pr and pr["state"] == "open":
+                worktree_dir = await create_redispatch_worktree(project_root, number, pr["head"]["ref"])
             else:
-                await fetch_origin(project_root)
                 worktree_dir = await create_dev_worktree(project_root, number, title, default_branch)
 
             proc = await spawn_agent(
